@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Emotion Detector</title>
+
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  color: white;
+}
+
+.card {
+  background: rgba(255,255,255,0.07);
+  backdrop-filter: blur(10px);
+  padding: 30px;
+  border-radius: 20px;
+  width: 420px;
+  text-align: center;
+}
+
+.upload-area {
+  border: 2px dashed #aaa;
+  padding: 25px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+  cursor: pointer;
+  position: relative;
+}
+
+.upload-area input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+#preview {
+  width: 100%;
+  max-height: 200px;
+  margin: 10px 0;
+  border-radius: 10px;
+  display: none;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #e94560;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.loader {
+  display: none;
+  margin-top: 10px;
+}
+
+.result {
+  margin-top: 15px;
+  padding: 10px;
+  border-radius: 10px;
+  font-weight: bold;
+}
+
+.history {
+  margin-top: 15px;
+  text-align: left;
+  font-size: 0.9rem;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h2>🧠 Emotion Detector</h2>
+
+  <div class="upload-area">
+    <input type="file" id="imageInput" accept="image/*" onchange="previewImage(event)" />
+    📷 Upload Image
+  </div>
+
+  <img id="preview" />
+
+  <button id="predictBtn" onclick="uploadImage()" disabled>Detect Emotion</button>
+  <button onclick="resetAll()">Reset</button>
+
+  <div class="loader" id="loader">🔍 Analysing...</div>
+
+  <div id="resultBox" class="result" style="display:none;"></div>
+
+  <div class="history">
+    <h4>Recent Results:</h4>
+    <ul id="historyList"></ul>
+  </div>
+</div>
+
+<script>
+let history = [];
+
+function previewImage(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const preview = document.getElementById('preview');
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = 'block';
+
+  document.getElementById('predictBtn').disabled = false;
+}
+
+async function uploadImage() {
+  const fileInput = document.getElementById('imageInput');
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  const loader = document.getElementById('loader');
+  const resultBox = document.getElementById('resultBox');
+
+  loader.style.display = 'block';
+  resultBox.style.display = 'none';
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const res = await fetch('/predict_emotion', {
+      method: 'POST',
+      body: formData
+    });
+
+    const data = await res.json();
+    loader.style.display = 'none';
+
+    if (data.error) {
+      resultBox.innerText = data.result;
+      resultBox.style.background = "#f44336";
+      resultBox.style.display = 'block';
+      return;
+    }
+
+    const emotionColors = {
+      happy: "#4caf50",
+      sad: "#2196f3",
+      angry: "#f44336",
+      surprise: "#ff9800",
+      fear: "#9c27b0",
+      disgust: "#8bc34a",
+      neutral: "#607d8b"
+    };
+
+    resultBox.innerText = `${data.result} (${data.confidence}%)`;
+    resultBox.style.background = emotionColors[data.emotion] || "#333";
+    resultBox.style.display = 'block';
+
+    // Add to history
+    history.unshift(`${data.result} (${data.confidence}%)`);
+    if (history.length > 5) history.pop();
+
+    const historyList = document.getElementById('historyList');
+    historyList.innerHTML = '';
+    history.forEach(item => {
+      historyList.innerHTML += `<li>${item}</li>`;
+    });
+
+  } catch (err) {
+    loader.style.display = 'none';
+    resultBox.innerText = "⚠️ Server error";
+    resultBox.style.display = 'block';
+  }
+}
+
+function resetAll() {
+  document.getElementById('preview').style.display = 'none';
+  document.getElementById('imageInput').value = "";
+  document.getElementById('resultBox').style.display = 'none';
+  document.getElementById('predictBtn').disabled = true;
+}
+</script>
+
+</body>
+</html>
